@@ -45,7 +45,7 @@ const SUPERVISOR_PASSWORD = 'yuanxin2022';
 const AUDIT_HEADERS = ['送出時間','巡店編號','門市代碼','門市','督導','巡店日期','分數','等級','紅線','待改善數','仍未改善數','總評','原始資料'];
 const ISSUE_HEADERS = ['缺失編號','巡店編號','門市代碼','門市','區域','項目代碼','項目','紅線','重複','缺失描述','實測值',
   '缺失照片','負責人','改善期限','狀態','改善說明','改善照片','回報時間','審核說明','結案時間','建立時間','退回次數','複查未改善次數'];
-const STATUS_TXT = { open:'待改善', review:'待審核', closed:'已結案' };
+const STATUS_TXT = { open:'待改善', review:'待審核', closed:'已結案', void:'已撤銷' };
 
 /* ===================== 安裝 ===================== */
 function setup() {
@@ -119,6 +119,9 @@ function doPost(e) {
         case 'reviewIssue':
           if (who.role !== 'supervisor') return json_({ ok:false, error:'只有督導可以審核' });
           return json_(reviewIssue_(body));
+        case 'voidIssue':
+          if (who.role !== 'supervisor') return json_({ ok:false, error:'只有督導可以撤銷' });
+          return json_(voidIssue_(body));
       }
     } finally { lock.releaseLock(); }
     return json_({ ok:false, error:'unknown action: ' + body.action });
@@ -175,7 +178,7 @@ function rowToIssue_(r) {
   return {
     id: String(r[0]), auditId: String(r[1]), store: r[2], storeName: r[3], area: r[4], itemKey: r[5], item: r[6],
     red: r[7] === '是', repeat: r[8] === '是', desc: r[9], value: r[10], photos: p(r[11]),
-    owner: r[12], due: d(r[13]), status: ({ '待改善':'open', '待審核':'review', '已結案':'closed' })[r[14]] || 'open',
+    owner: r[12], due: d(r[13]), status: ({ '待改善':'open', '待審核':'review', '已結案':'closed', '已撤銷':'void' })[r[14]] || 'open',
     fixNote: r[15], fixPhotos: p(r[16]), fixAt: t(r[17]), reviewNote: r[18], closedAt: t(r[19]),
     createdAt: t(r[20]), rejects: Number(r[21]) || 0, notFixed: Number(r[22]) || 0,
   };
@@ -275,6 +278,39 @@ function reviewIssue_(b) {
     const c = iSh.getRange(row, ISSUE_HEADERS.indexOf('退回次數') + 1);
     c.setValue((Number(c.getValue()) || 0) + 1);
     setCells_(iSh, row, { '狀態':'待改善', '審核說明':'退回：' + (b.note || '') });
+  }
+  return { ok:true };
+}
+
+/* 督導撤銷誤判的待改善：缺失標「已撤銷」，並把那次巡店的扣分 −1 退回 */
+function voidIssue_(b) {
+  const ss = ss_();
+  const iSh = sheet_(ss, CONFIG.ISSUE_SHEET, ISSUE_HEADERS);
+  const row = findIssue_(iSh, b.issueId);
+  if (!row) return { ok:false, error:'找不到這筆缺失' };
+  const issue = rowToIssue_(iSh.getRange(row, 1, 1, ISSUE_HEADERS.length).getValues()[0]);
+  if (issue.status === 'void') return { ok:false, error:'這筆已經撤銷過了' };
+  setCells_(iSh, row, { '狀態':'已撤銷', '審核說明':'撤銷（誤判）：' + (b.note || ''), '結案時間':new Date().toISOString() });
+
+  const aSh = sheet_(ss, CONFIG.AUDIT_SHEET, AUDIT_HEADERS);
+  const last = aSh.getLastRow();
+  if (last > 1) {
+    const ids = aSh.getRange(2, 2, last - 1, 1).getValues();
+    for (let i = 0; i < ids.length; i++) {
+      if (String(ids[i][0]) !== issue.auditId) continue;
+      const r = i + 2, rawCol = AUDIT_HEADERS.length;
+      let a = {};
+      try { a = JSON.parse(aSh.getRange(r, rawCol).getValue()); } catch (e) {}
+      const lost = Math.max(0, (a.lost != null ? Number(a.lost) : 100 - Number(a.score || 0)) - 1);
+      a.lost = lost;
+      a.score = Math.max(0, 100 - lost);
+      a.badCount = Math.max(0, (Number(a.badCount) || 0) - 1);
+      a.voided = (Number(a.voided) || 0) + 1;
+      aSh.getRange(r, AUDIT_HEADERS.indexOf('分數') + 1).setValue(a.score);
+      aSh.getRange(r, AUDIT_HEADERS.indexOf('待改善數') + 1).setValue(a.badCount);
+      aSh.getRange(r, rawCol).setValue(JSON.stringify(a));
+      break;
+    }
   }
   return { ok:true };
 }

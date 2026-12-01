@@ -450,6 +450,15 @@ function mockApi(b){
       else { x.status = "open"; x.rejects = (x.rejects || 0) + 1; x.reviewNote = "退回：" + (b.note || ""); }
       save(); return { ok:true };
     }
+    case "voidIssue": {
+      if(who.role !== "supervisor") return { ok:false, error:"只有督導可以撤銷" };
+      const x = find(b.issueId); if(!x) return { ok:false, error:"找不到" };
+      if(x.status === "void") return { ok:false, error:"這筆已經撤銷過了" };
+      x.status = "void"; x.reviewNote = "撤銷（誤判）：" + (b.note || ""); x.closedAt = now;
+      const a = db.audits.find(function(y){ return y.auditId === x.auditId; });
+      if(a){ a.lost = Math.max(0, auditLost(a) - 1); a.score = 100 - a.lost; a.badCount = Math.max(0, (a.badCount || 0) - 1); a.voided = (a.voided || 0) + 1; }
+      save(); return { ok:true };
+    }
   }
   return { ok:false, error:"unknown" };
 }
@@ -534,7 +543,8 @@ function logout(){ try { sessionStorage.removeItem("cd_audit_pw"); } catch(e){} 
 async function reload(){
   const r = await api("getData");
   if(!r.ok){ toast("讀取失敗：" + r.error, true); return; }
-  S.audits = r.audits || []; S.issues = r.issues || [];
+  S.audits = r.audits || [];
+  S.issues = (r.issues || []).filter(function(i){ return i.status !== "void"; });   // 已撤銷（誤判）的不顯示
   $("vLogin").classList.add("hidden");
   const demo = isDemo() ? '<div class="demo">⚠️ 示範模式：後端還沒設定，資料只存在這台裝置。部署「巡店檢查-script.gs」後按 ⚙️ 貼上網址即可改用雲端。</div>' : "";
   if(S.role === "supervisor"){ $("demoBanner1").innerHTML = demo; showView("vSup"); renderSup(); }
@@ -740,9 +750,24 @@ function openDetail(id){
   } else {
     h += '<div class="row"><button class="btn ghost" data-close>關閉</button></div>';
   }
+  // 督導可撤銷誤判的待改善（退回那次巡店扣的 1 分）
+  if(S.role === "supervisor"){
+    h += '<div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);text-align:center">' +
+      '<button class="btn ghost sm" id="voidBtn" style="color:var(--bad)">撤銷這筆（誤判，其實沒有缺失）</button>' +
+      '<div style="font-size:11.5px;color:var(--ink-3);margin-top:5px">撤銷後這筆會消失，那次巡店退回 1 分</div></div>';
+  }
   $("ddBody").innerHTML = h;
   const dlg = $("dDetail");
   dlg.querySelectorAll("[data-close]").forEach(function(b){ b.onclick = function(){ dlg.close(); }; });
+  const vb = $("voidBtn");
+  if(vb) vb.onclick = async function(){
+    const note = prompt("確定撤銷「" + i.item + "」？\n可寫撤銷原因（選填）：", "");
+    if(note === null) return;
+    vb.disabled = true; vb.textContent = "撤銷中…";
+    const r = await api("voidIssue", { issueId:i.id, note:note.trim() });
+    if(!r.ok){ vb.disabled = false; vb.textContent = "撤銷這筆（誤判，其實沒有缺失）"; return toast(r.error, true); }
+    dlg.close(); toast("✅ 已撤銷，那次巡店退回 1 分"); reload();
+  };
   if(mode === "fix"){
     const photos = [];
     const ed = photoEditor($("fxPhotos"), photos, 3);
@@ -778,6 +803,7 @@ function openAuditDetail(id){
       return '<div class="sumbox" style="padding:8px 0"><div style="font-size:12.5px;color:var(--ink-3);font-weight:700">本次扣分</div><div class="big" style="color:' + (auditLost(a) ? "var(--bad)" : "var(--ok)") + '">' + (auditLost(a) ? "−" + auditLost(a) : "0") + '</div>' +
         '<div style="margin-top:6px;font-size:13px;color:var(--ink-2)">' + Number(String(a.date).slice(5, 7)) + ' 月綜合 <b>' + m.score + '</b> 分 ' + gradeBadge(m.grade) + '</div></div>'; })() +
     '<dl class="kv"><dt>檢查項目</dt><dd>' + (a.checked || 0) + ' 項（合格 ' + (a.okCount || 0) + '、待改善 ' + (a.badCount || 0) + '）</dd>' +
+    (a.voided ? '<dt>已撤銷</dt><dd>' + a.voided + ' 項（誤判，已退回 ' + a.voided + ' 分）</dd>' : "") +
     (a.recheckCount ? '<dt>上次複查</dt><dd>' + a.recheckCount + ' 項，仍未改善 ' + (a.notFixedCount || 0) + ' 項</dd>' : "") +
     (a.google ? '<dt>Google 差評</dt><dd>' + a.google + ' 則（−' + a.google + '）</dd>' : "") +
     (a.mgr && a.mgr.active ? '<dt>店長積極</dt><dd>' + mgrText(a.mgr.active) + (a.mgr.activeReason ? '：' + esc(a.mgr.activeReason) : "") + '</dd>' : "") +
