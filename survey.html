@@ -868,7 +868,6 @@ function renderPositionsGrid(){
     return '<div class="position-row">'
       + '<span class="pname">'+esc(emp)+'</span>'
       + '<select data-emp="'+esc(emp)+'">'+opts+'</select>'
-      + '<button class="btn-del-emp" data-emp="'+esc(emp)+'" type="button" title="刪除員工">×</button>'
       + '</div>';
   }).join('');
   $('positions-grid').innerHTML = html;

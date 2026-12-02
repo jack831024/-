@@ -1472,9 +1472,7 @@ function renderInsurance(){
   var rows = ALL_EMPLOYEES.map(function(e){
     var v = STATE.insurance[e.id] | 0;
     var r = isPT(e) ? 'pt' : (STATE.roles[e.id] || e.defaultRole);
-    var delBtn = (e.id.indexOf('cust_') === 0)
-      ? ' <button onclick="removeCustomEmployee(\''+e.id+'\')" title="刪除員工" style="background:none;border:none;cursor:pointer;color:var(--danger);font-size:14px;margin-left:4px">×</button>'
-      : '';
+    var delBtn = '';   // 員工一律由員工資料主檔管理，不在此刪除
     return '<tr><td class="c-name">'+e.name+' <span style="color:#94a3b8;font-size:11px">('+roleLabel(r)+')</span>'+delBtn+'</td>'
       + '<td><input type="number" step="1" value="'+v+'" onchange="onInsChange(\''+e.id+'\',this.value)"></td>'
       + '</tr>';
@@ -1501,10 +1499,7 @@ function renderRoles(){
     var fxInput = '<input type="number" min="0" step="500" value="'+fxValue+'" '
       + 'onchange="onFixedOTChange(\''+e.id+'\',this.value)" '
       + 'style="width:110px;text-align:right">';
-    // 自訂員工才有刪除按鈕
-    var delBtn = (e.id.indexOf('cust_') === 0)
-      ? '<button onclick="removeCustomEmployee(\''+e.id+'\')" title="刪除員工" style="background:none;border:none;cursor:pointer;color:var(--danger);font-size:16px;padding:4px">×</button>'
-      : '';
+    var delBtn = '';   // 員工一律由員工資料主檔管理，不在此刪除
     return '<tr><td class="c-name">'+e.name+(e.id.indexOf('cust_')===0?' <span style="font-size:10px;color:var(--info);background:rgba(59,130,246,.1);padding:1px 6px;border-radius:999px">自訂</span>':'')+'</td><td>'+sel+'</td>'
       + '<td class="c-num">'+fmtPlain(roleBase(r))+'</td>'
       + '<td>'+fxInput+'</td>'
