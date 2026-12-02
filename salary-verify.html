@@ -478,7 +478,7 @@ var STORE_CONFIG = {
   'chudian-zhonghe': {
     employees: [
       // zh1 李文少 為督導，不屬中和店員工 — 已從主檔移除，本店不再顯示
-      { id:'zh2', name:'施偉祥', defaultRole:'deputy',  nickname:'阿翔',   salesAlias:'施偉祥' },
+      // zh2 施偉祥 已調至北新店（beixin）— 由主檔接手顯示，中和不再顯示
       { id:'zh3', name:'劉濡瑜', defaultRole:'regular', nickname:'濡瑜',   salesAlias:'劉濡瑜' },
       { id:'zh4', name:'褚心榆', defaultRole:'regular', nickname:'心榆',   salesAlias:'褚心榆' }
     ],
@@ -722,6 +722,31 @@ function seedCustomEmployeesFromLatestMonth(){
   }).catch(function(){});
 }
 
+// ===== 員工資料主檔：當月在職名單（以主檔為準；過濾+疊加，含保底）=====
+var EMP_MASTER_URL = 'https://script.google.com/macros/s/AKfycbyLDnvILhiL0iIWjnoN14iwZZg5p9DobG1Ik3Fq-LiR6gcj3-_AKGTdnywDnmNrZLp6/exec';
+var EMP_MASTER_PW  = { 'chudian-yongchun':'a94213054', 'chudian-xinzhuang':'a60749791', 'chudian-zhonghe':'a90369287', 'chudian-beixin':'a62084145' };
+var MASTER_EMPS = null;   // null=尚未載入(不過濾，用原本清單) ; 陣列=已載入
+function pullMasterRoster(attempt){
+  var pw = EMP_MASTER_PW[STORE];
+  if(!pw) return;   // 十城等主檔沒有 → 不動
+  attempt = attempt || 1;
+  var wasClean = !isDirty();
+  fetch(EMP_MASTER_URL, { method:'POST', body: JSON.stringify({ action:'getActiveRoster', args:[pw, STORE, ''] }) })
+    .then(function(x){ return x.text(); })
+    .then(function(txt){
+      var r = null; try{ r = JSON.parse(txt); }catch(e){}
+      if(r && r.ok && Array.isArray(r.roster)){
+        MASTER_EMPS = r.roster;
+        rebuildEmployeeLists();
+        render();
+        if(wasClean) markSynced();
+        return;
+      }
+      if(attempt < 4) setTimeout(function(){ pullMasterRoster(attempt+1); }, 900);
+    })
+    .catch(function(){ if(attempt < 4) setTimeout(function(){ pullMasterRoster(attempt+1); }, 900); });
+}
+
 function rebuildEmployeeLists(){
   // 依當前選定的月份過濾「已離職」員工：leaveYm <= 當月 → 隱藏
   var currentYm = getSelectedYM();
@@ -743,6 +768,22 @@ function rebuildEmployeeLists(){
   EMPLOYEES = defaultEmps.concat(customReg);
   PT_EMPLOYEES = defaultPT.concat(customPT);
   ALL_EMPLOYEES = EMPLOYEES.concat(PT_EMPLOYEES);
+  // 以主檔為準：主檔抓得到名單時，只留主檔當月在職者（依姓名，保留原 id/職務/暱稱/薪資資料），新進者疊加
+  if(MASTER_EMPS && MASTER_EMPS.length){
+    var mAllow = {};
+    MASTER_EMPS.forEach(function(m){ if(m && m.name) mAllow[m.name] = true; });
+    EMPLOYEES    = EMPLOYEES.filter(function(e){ return e.fromMaster || mAllow[e.name]; });
+    PT_EMPLOYEES = PT_EMPLOYEES.filter(function(e){ return e.fromMaster || mAllow[e.name]; });
+    var mHave = {};
+    EMPLOYEES.concat(PT_EMPLOYEES).forEach(function(e){ if(e.name) mHave[e.name] = true; });
+    MASTER_EMPS.forEach(function(m){
+      if(!m || !m.name || mHave[m.name]) return;   // 主檔有、清單沒有 → 新進員工，疊加
+      if(m.empType === 'PT') PT_EMPLOYEES.push({ id:'master_'+(m.empId||m.name), name:m.name, role:'pt', salesAlias:m.name, fromMaster:true });
+      else                   EMPLOYEES.push({ id:'master_'+(m.empId||m.name), name:m.name, defaultRole:'regular', salesAlias:m.name, fromMaster:true });
+      mHave[m.name] = true;
+    });
+    ALL_EMPLOYEES = EMPLOYEES.concat(PT_EMPLOYEES);
+  }
   if(STATE){ ALL_EMPLOYEES.forEach(ensureEmployeeSlots); }
 }
 
@@ -2335,6 +2376,7 @@ setupSalesBonusUI();
 // 載入時「一律」從雲端拉最新（避免別台裝置看到本機舊快取、誤以為要按儲存）
 // 本機有未儲存變更的保護：pushToCloud 的 stateIsEssentiallyBlank 防呆會擋
 pullFromCloud(false);
+pullMasterRoster();   // 以員工資料主檔為準，同步各店當月在職名單
 
 // 防呆：如果 cd_store 沒設（例如直接打開 salary-verify.html，沒從 index 進入），
 // 給使用者明確訊息而不是默默失敗
