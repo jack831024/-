@@ -747,6 +747,16 @@ function pullMasterRoster(attempt){
     .catch(function(){ if(attempt < 4) setTimeout(function(){ pullMasterRoster(attempt+1); }, 900); });
 }
 
+// 主檔「職務」(店長/副店長/正職/新人正職/PT) → 薪資職級代碼
+function masterRoleCode(m){
+  var t = String((m && (m.empType || m.role)) || '').trim();
+  if(t === 'PT')       return 'pt';
+  if(t === '店長')     return 'head';
+  if(t === '副店長')   return 'deputy';
+  if(t === '新人正職') return 'newbie';
+  return 'regular';   // 正職 或未指定
+}
+
 function rebuildEmployeeLists(){
   // 依當前選定的月份過濾「已離職」員工：leaveYm <= 當月 → 隱藏
   var currentYm = getSelectedYM();
@@ -770,19 +780,27 @@ function rebuildEmployeeLists(){
   ALL_EMPLOYEES = EMPLOYEES.concat(PT_EMPLOYEES);
   // 以主檔為準：主檔抓得到名單時，只留主檔當月在職者（依姓名，保留原 id/職務/暱稱/薪資資料），新進者疊加
   if(MASTER_EMPS && MASTER_EMPS.length){
-    var mAllow = {};
-    MASTER_EMPS.forEach(function(m){ if(m && m.name) mAllow[m.name] = true; });
+    var mAllow = {}, mRole = {};
+    MASTER_EMPS.forEach(function(m){ if(m && m.name){ mAllow[m.name] = true; mRole[m.name] = masterRoleCode(m); } });
     EMPLOYEES    = EMPLOYEES.filter(function(e){ return e.fromMaster || mAllow[e.name]; });
     PT_EMPLOYEES = PT_EMPLOYEES.filter(function(e){ return e.fromMaster || mAllow[e.name]; });
     var mHave = {};
     EMPLOYEES.concat(PT_EMPLOYEES).forEach(function(e){ if(e.name) mHave[e.name] = true; });
     MASTER_EMPS.forEach(function(m){
-      if(!m || !m.name || mHave[m.name]) return;   // 主檔有、清單沒有 → 新進員工，疊加
-      if(m.empType === 'PT') PT_EMPLOYEES.push({ id:'master_'+(m.empId||m.name), name:m.name, role:'pt', salesAlias:m.name, fromMaster:true });
-      else                   EMPLOYEES.push({ id:'master_'+(m.empId||m.name), name:m.name, defaultRole:'regular', salesAlias:m.name, fromMaster:true });
+      if(!m || !m.name || mHave[m.name]) return;   // 主檔有、清單沒有 → 新進員工，疊加（職級用主檔職務）
+      if(mRole[m.name] === 'pt') PT_EMPLOYEES.push({ id:'master_'+(m.empId||m.name), name:m.name, role:'pt', salesAlias:m.name, fromMaster:true });
+      else                       EMPLOYEES.push({ id:'master_'+(m.empId||m.name), name:m.name, defaultRole:(mRole[m.name]||'regular'), salesAlias:m.name, fromMaster:true });
       mHave[m.name] = true;
     });
     ALL_EMPLOYEES = EMPLOYEES.concat(PT_EMPLOYEES);
+    // 以主檔職務為準：主檔明確指定 店長/副店長/新人正職 時覆蓋薪資職級
+    //   （PT 為結構性、在上面處理；正職為預設值不覆蓋，以免洗掉薪資頁既有的店長/副店長設定）
+    if(STATE && STATE.roles){
+      EMPLOYEES.forEach(function(e){
+        var code = mRole[e.name];
+        if(code === 'head' || code === 'deputy' || code === 'newbie') STATE.roles[e.id] = code;
+      });
+    }
   }
   if(STATE){ ALL_EMPLOYEES.forEach(ensureEmployeeSlots); }
 }

@@ -45,6 +45,7 @@
   .b-left{background:#f1f5f9;color:#64748b}
   .b-future{background:#fef3c7;color:#b45309}
   .b-pt{background:#ede9fe;color:#6d28d9}
+  .b-role{background:#fef3c7;color:#92400e}
   .b-suspend{background:#fef3c7;color:#b45309}
   .emp-actions{margin-left:auto;display:flex;gap:6px}
   .icon-btn{border:none;background:#f1f5f9;border-radius:9px;padding:7px 11px;font-size:13px;cursor:pointer;color:#334155;font-weight:600}
@@ -151,9 +152,12 @@
       <input type="text" id="f-name" placeholder="員工姓名" autocomplete="off">
     </div>
     <div class="field">
-      <label>職別(PT 沒有特休／旅遊假)</label>
+      <label>職務(薪資加給／匿名表職位依此；PT 沒有特休／旅遊假)</label>
       <select id="f-empType">
+        <option value="店長">店長</option>
+        <option value="副店長">副店長</option>
         <option value="正職">正職</option>
+        <option value="新人正職">新人正職</option>
         <option value="PT">兼職 PT</option>
       </select>
     </div>
@@ -328,6 +332,7 @@ function card(e){
   else if((e.hireDate||'').slice(0,7) > THIS_YM) badge = '<span class="badge b-future">未到職</span>';
   else                                           badge = '<span class="badge b-active">在職</span>';
   if(e.empType === 'PT') badge += '<span class="badge b-pt">PT</span>';
+  else if(e.empType && e.empType !== '正職') badge += '<span class="badge b-role">'+e.empType+'</span>';
   function esc(s){ return String(s||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
   var meta = ''
     + row('生日', e.birthday)

@@ -471,7 +471,16 @@ async function fetchMasterRoster(store, ym){
     try{
       var txt = await fetch(EMP_MASTER_URL, { method:'POST', body: JSON.stringify({ action:'getActiveRoster', args:[pw, store, ym||''] }) }).then(function(x){ return x.text(); });
       var r = JSON.parse(txt);
-      if(r && r.ok && Array.isArray(r.roster)) return r.roster.filter(function(e){ return e.empType !== 'PT'; }).map(function(e){ return e.name; });   // 匿名表不顯示 PT
+      if(r && r.ok && Array.isArray(r.roster)){
+        return r.roster
+          .filter(function(e){ return e.empType !== 'PT'; })   // 匿名表不顯示 PT
+          .map(function(e){
+            var t = String(e.empType || '').trim();
+            // 主檔指定主管職(店長/副店長) → 匿名表職位比照；其餘回 null 由呼叫端沿用主管設定/預設
+            var pos = (t === '店長' || t === '副店長') ? t : null;
+            return { name: e.name, pos: pos };
+          });
+      }
     }catch(e){}
     await new Promise(function(res){ setTimeout(res, 900); });
   }
@@ -644,14 +653,14 @@ function selectStore(storeId){
     callGAS('getPositions', storeId).catch(function(){ return null; }),
     fetchMasterRoster(storeId)
   ]).then(function(arr){
-    var savedPos    = (arr[0] && typeof arr[0] === 'object' && !arr[0].error) ? arr[0] : null;
-    var masterNames = arr[1];
-    var defPos      = STORE_DEFAULT_POSITIONS[storeId] || {};
-    if(masterNames && masterNames.length){
-      // 以主檔名單為準；職位優先用主管設定，其次預設，再其次「正職」
+    var savedPos     = (arr[0] && typeof arr[0] === 'object' && !arr[0].error) ? arr[0] : null;
+    var masterRoster = arr[1];
+    var defPos       = STORE_DEFAULT_POSITIONS[storeId] || {};
+    if(masterRoster && masterRoster.length){
+      // 以主檔名單為準；職位：主檔指定主管職(店長/副店長)優先，其次主管設定、預設，再其次「正職」
       var merged = {};
-      masterNames.forEach(function(n){
-        merged[n] = (savedPos && savedPos[n]) || defPos[n] || '正職';
+      masterRoster.forEach(function(it){
+        merged[it.name] = it.pos || (savedPos && savedPos[it.name]) || defPos[it.name] || '正職';
       });
       POSITIONS_BY_STORE[storeId] = merged;
     } else if(savedPos){

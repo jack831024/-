@@ -208,7 +208,7 @@ function saveEmployee(password, store, emp) {
       hireDate, leaveDate,
       String(emp.note || '').trim(),
       String(emp.birthday || '').trim(),   // 生日：自由文字（MM-DD），不做日期正規化
-      (String(emp.empType || '').trim() === 'PT') ? 'PT' : '正職',   // 職別
+      _normRole(emp.role || emp.empType),   // 職務：店長/副店長/正職/新人正職/PT
       _normDate(emp.suspendStart),   // 留職停薪日
       _normDate(emp.suspendEnd)      // 復職日
     ];
@@ -323,6 +323,13 @@ function _dateStr(raw, tz) {
 function _newEmpId(store) {
   var prefix = store.split('-')[1] || 'emp';   // yongchun / xinzhuang / zhonghe
   return prefix + '_' + Utilities.getUuid().slice(0, 8);
+}
+
+// 職務正規化：只接受 店長/副店長/正職/新人正職/PT，其餘一律 '正職'
+//   （PT 仍沿用舊值，其他系統以此欄 === 'PT' 判定兼職；店長/副店長/新人正職 給薪資/匿名表用）
+function _normRole(raw) {
+  var s = String(raw || '').trim();
+  return (['店長', '副店長', '正職', '新人正職', 'PT'].indexOf(s) !== -1) ? s : '正職';
 }
 
 
