@@ -267,7 +267,7 @@ dialog::backdrop{background:rgba(15,23,42,.5)}
 <!-- 巡店明細 -->
 <dialog id="dAudit"><div class="dlg" id="daBody"></div></dialog>
 
-<input type="file" id="fileIn" accept="image/*" capture="environment" class="hidden">
+<input type="file" id="fileIn" accept="image/*" class="hidden">
 <div class="toast" id="toast"></div>
 
 <script>
@@ -483,10 +483,13 @@ function compressImage(file){
     fr.readAsDataURL(file);
   });
 }
-function pickPhoto(){
+/* camera=true 直接開相機；false 從圖庫選（可一次選多張） */
+function pickPhoto(camera, multiple){
   return new Promise(function(res){
     const inp = $("fileIn"); inp.value = "";
-    inp.onchange = function(){ res(inp.files && inp.files[0] || null); };
+    if(camera) inp.setAttribute("capture", "environment"); else inp.removeAttribute("capture");
+    inp.multiple = !camera && !!multiple;
+    inp.onchange = function(){ res(Array.prototype.slice.call(inp.files || [])); };
     inp.click();
   });
 }
@@ -497,21 +500,25 @@ function photoEditor(host, list, max, onChange){
     host.innerHTML = list.map(function(p, i){
       return '<div class="p"><img src="' + esc(photoUrl(p)) + '" data-v="' + i + '"><button class="x" data-x="' + i + '" type="button">✕</button></div>';
     }).join("") + (uploading ? '<div class="p"><div class="ld">上傳中…</div></div>' : "") +
-    (list.length + uploading < max ? '<button class="add" type="button"><span>📷</span>拍照</button>' : "");
+    (list.length + uploading < max ? '<button class="add" type="button" data-cam="1"><span>📷</span>拍照</button><button class="add" type="button" data-cam="0"><span>🖼️</span>圖庫</button>' : "");
     host.querySelectorAll("[data-x]").forEach(function(b){ b.onclick = function(){ list.splice(+b.dataset.x, 1); draw(); onChange && onChange(); }; });
     host.querySelectorAll("[data-v]").forEach(function(im){ im.onclick = function(){ viewPhoto(im.src); }; });
-    const add = host.querySelector(".add");
-    if(add) add.onclick = async function(){
-      const f = await pickPhoto(); if(!f) return;
-      uploading++; draw(); onChange && onChange();
-      try{
-        const dataUrl = await compressImage(f);
-        const r = await api("uploadPhoto", { dataUrl:dataUrl, name:"audit_" + Date.now() + ".jpg" });
-        if(!r.ok) throw new Error(r.error);
-        list.push(r.photo);
-      }catch(e){ toast("照片上傳失敗：" + (e.message || e), true); }
-      uploading--; draw(); onChange && onChange();
-    };
+    host.querySelectorAll(".add").forEach(function(add){
+      add.onclick = async function(){
+        const files = (await pickPhoto(add.dataset.cam === "1", true)).slice(0, max - list.length - uploading);
+        if(!files.length) return;
+        uploading += files.length; draw(); onChange && onChange();
+        await Promise.all(files.map(async function(f){
+          try{
+            const dataUrl = await compressImage(f);
+            const r = await api("uploadPhoto", { dataUrl:dataUrl, name:"audit_" + Date.now() + ".jpg" });
+            if(!r.ok) throw new Error(r.error);
+            list.push(r.photo);
+          }catch(e){ toast("照片上傳失敗：" + (e.message || e), true); }
+          uploading--; draw(); onChange && onChange();
+        }));
+      };
+    });
   }
   draw();
   return { busy:function(){ return uploading > 0; } };
