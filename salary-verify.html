@@ -980,7 +980,7 @@ function blankState(){
     otherBonuses: {},  // {entryId: {empId, label, amount}}
     fixedOT: {},       // {empId: number} — 固定加班費 override，0 = 用該店該職級預設
     customEmployees: loadInheritedEmps(), // 新月份從繼承 key 帶入上次的員工名單
-    activeEmp: EMPLOYEES[0].id,
+    activeEmp: (EMPLOYEES[0] || ALL_EMPLOYEES[0] || {}).id,
     notes: {}          // {empId: 備註字串}
   };
   var inheritedIns = loadInheritedInsurance();
@@ -1044,7 +1044,7 @@ function loadState(){
         obj[k] = Object.assign({}, def[k], obj[k] || {});
       });
       obj.customEmployees = Array.isArray(obj.customEmployees) ? obj.customEmployees : [];
-      if(!obj.activeEmp) obj.activeEmp = EMPLOYEES[0].id;
+      if(!obj.activeEmp) obj.activeEmp = (EMPLOYEES[0] || ALL_EMPLOYEES[0] || {}).id;
       STATE = obj;
       rebuildEmployeeLists();
       if(!_lastSyncedJson){ _lastSyncedJson = snapshotJson(); }
@@ -2307,7 +2307,7 @@ function pullFromCloud(showToast){
           }
         });
       }
-      if(!cloud.activeEmp) cloud.activeEmp = EMPLOYEES[0].id;
+      if(!cloud.activeEmp) cloud.activeEmp = (EMPLOYEES[0] || ALL_EMPLOYEES[0] || {}).id;
       cloud.ym = getSelectedYM();
       cloud.store = STORE;
       STATE = cloud;
