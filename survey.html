@@ -406,19 +406,9 @@ body.view-form-active #mgr-card{display:none}
       <div class="positions-card">
         <div class="positions-head">
           <span class="positions-title">👥 員工職位設定</span>
-          <span class="positions-sub">（店長 / 副店長 不列入獎金計算）</span>
+          <span class="positions-sub">（名單取自「員工資料」主檔；店長 / 副店長 不列入獎金）</span>
         </div>
         <div class="positions-grid" id="positions-grid"></div>
-        <div class="positions-add-row">
-          <input id="new-emp-name" type="text" class="input" placeholder="新員工姓名" maxlength="20" autocomplete="off">
-          <select id="new-emp-position" class="input">
-            <option value="店長">店長</option>
-            <option value="副店長">副店長</option>
-            <option value="正職" selected>正職</option>
-            <option value="兼職">兼職</option>
-          </select>
-          <button id="btn-add-emp" class="btn btn-ghost" type="button">➕ 加入</button>
-        </div>
         <div class="positions-foot">
           <button id="btn-save-positions" class="btn btn-primary" type="button" style="padding:8px 14px;font-size:12.5px">💾 儲存職位設定</button>
         </div>
@@ -1307,11 +1297,6 @@ document.addEventListener('DOMContentLoaded', function(){
   $('btn-save-positions').addEventListener('click', savePositions);
   $('btn-export-png').addEventListener('click', exportPng);
 
-  // 新增員工
-  $('btn-add-emp').addEventListener('click', addEmployee);
-  $('new-emp-name').addEventListener('keydown', function(e){
-    if(e.key === 'Enter'){ e.preventDefault(); addEmployee(); }
-  });
   // 刪除員工（事件委派）
   $('positions-grid').addEventListener('click', function(e){
     if(e.target && e.target.classList && e.target.classList.contains('btn-del-emp')){
