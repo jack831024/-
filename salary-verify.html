@@ -782,8 +782,16 @@ function rebuildEmployeeLists(){
   if(MASTER_EMPS && MASTER_EMPS.length){
     var mAllow = {}, mRole = {};
     MASTER_EMPS.forEach(function(m){ if(m && m.name){ mAllow[m.name] = true; mRole[m.name] = masterRoleCode(m); } });
-    EMPLOYEES    = EMPLOYEES.filter(function(e){ return e.fromMaster || mAllow[e.name]; });
-    PT_EMPLOYEES = PT_EMPLOYEES.filter(function(e){ return e.fromMaster || mAllow[e.name]; });
+    // 只留主檔當月在職者（或 fromMaster），並「依主檔職務」重新分類正職/PT
+    //   → 修正舊雲端把某人誤存成 PT／正職 的情況（一律以主檔為準）
+    var _kept = EMPLOYEES.concat(PT_EMPLOYEES).filter(function(e){ return e.fromMaster || mAllow[e.name]; });
+    EMPLOYEES = []; PT_EMPLOYEES = [];
+    _kept.forEach(function(e){
+      var code = mRole[e.name];
+      if(code === 'pt'){ e.role = 'pt'; PT_EMPLOYEES.push(e); }
+      else if(code){ if(e.role === 'pt') e.role = undefined; EMPLOYEES.push(e); }   // 主檔說非 PT → 轉回正職類
+      else { (e.role === 'pt' ? PT_EMPLOYEES : EMPLOYEES).push(e); }
+    });
     var mHave = {};
     EMPLOYEES.concat(PT_EMPLOYEES).forEach(function(e){ if(e.name) mHave[e.name] = true; });
     MASTER_EMPS.forEach(function(m){
@@ -793,13 +801,10 @@ function rebuildEmployeeLists(){
       mHave[m.name] = true;
     });
     ALL_EMPLOYEES = EMPLOYEES.concat(PT_EMPLOYEES);
-    // 以主檔職務為準：主檔明確指定 店長/副店長/新人正職 時覆蓋薪資職級
-    //   （PT 為結構性、在上面處理；正職為預設值不覆蓋，以免洗掉薪資頁既有的店長/副店長設定）
+    // 以主檔職務為準，覆蓋薪資職級（各店店長/副店長已預填到主檔，故正職也一併以主檔為準）
     if(STATE && STATE.roles){
-      EMPLOYEES.forEach(function(e){
-        var code = mRole[e.name];
-        if(code === 'head' || code === 'deputy' || code === 'newbie') STATE.roles[e.id] = code;
-      });
+      EMPLOYEES.forEach(function(e){ var c = mRole[e.name]; if(c && c !== 'pt') STATE.roles[e.id] = c; });
+      PT_EMPLOYEES.forEach(function(e){ if(mRole[e.name] === 'pt') STATE.roles[e.id] = 'pt'; });
     }
   }
   if(STATE){ ALL_EMPLOYEES.forEach(ensureEmployeeSlots); }
