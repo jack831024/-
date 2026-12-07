@@ -742,12 +742,33 @@ function seedCustomEmployeesFromLatestMonth(){
 var EMP_MASTER_URL = 'https://script.google.com/macros/s/AKfycbyLDnvILhiL0iIWjnoN14iwZZg5p9DobG1Ik3Fq-LiR6gcj3-_AKGTdnywDnmNrZLp6/exec';
 var EMP_MASTER_PW  = { 'chudian-yongchun':'a94213054', 'chudian-xinzhuang':'a60749791', 'chudian-zhonghe':'a90369287', 'chudian-beixin':'a62084145' };
 var MASTER_EMPS = null;   // null=尚未載入(不過濾，用原本清單) ; 陣列=已載入
+// 主檔 GAS 要 10~15 秒才回，期間使用者只看到 STORE_CONFIG 的殘影清單 → 用 localStorage 做即時 cache
+function masterCacheKey(){ return 'cd_master_roster_' + (STORE || 'nostore'); }
+function loadCachedMasterRoster(){
+  try {
+    var raw = localStorage.getItem(masterCacheKey());
+    if(!raw) return null;
+    var obj = JSON.parse(raw);
+    if(!obj || !Array.isArray(obj.roster)) return null;
+    return obj.roster;
+  } catch(e){ return null; }
+}
+function saveCachedMasterRoster(roster){
+  try { localStorage.setItem(masterCacheKey(), JSON.stringify({ at: Date.now(), roster: roster })); } catch(e){}
+}
 function pullMasterRoster(attempt){
   var pw = EMP_MASTER_PW[STORE];
   if(!pw) return;   // 十城等主檔沒有 → 不動
   attempt = attempt || 1;
-  // 記住本機此刻是不是「真的乾淨」。若是乾淨 → 之後 rebuildEmployeeLists 加 slot 雖然會改 STATE，
-  // 也不該算 dirty（那只是加空槽，不是使用者輸入）
+  // 首次嘗試 → 先把 localStorage 的 cache 吃進來即時顯示（之後背景更新）
+  if(attempt === 1 && !MASTER_EMPS){
+    var cached = loadCachedMasterRoster();
+    if(cached && cached.length){
+      MASTER_EMPS = cached;
+      rebuildEmployeeLists();
+      render();
+    }
+  }
   var wasClean = !isDirty();
   fetch(EMP_MASTER_URL, { method:'POST', body: JSON.stringify({ action:'getActiveRoster', args:[pw, STORE, ''] }) })
     .then(function(x){ return x.text(); })
@@ -755,6 +776,7 @@ function pullMasterRoster(attempt){
       var r = null; try{ r = JSON.parse(txt); }catch(e){}
       if(r && r.ok && Array.isArray(r.roster)){
         MASTER_EMPS = r.roster;
+        saveCachedMasterRoster(r.roster);   // 快取下次用
         rebuildEmployeeLists();
         render();
         // 加 slot 不算真的改動 → 若原本乾淨，就把這份當新基準，避免誤報「有未儲存」
