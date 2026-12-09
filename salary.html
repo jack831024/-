@@ -1277,9 +1277,9 @@ function onS1Change(id, v){
 }
 
 // 2. 全勤
-// 🚫 暫時隱藏病假欄位（指定 store + 月份）— 需要還原時直接改這裡
+// 🚫 暫時隱藏病假欄位（指定 store + 月份）— 需要還原時改 return false
 function shouldHideSickColumn(){
-  return STORE === 'chudian-zhonghe' && getSelectedYM() === '2026-10';
+  return false;
 }
 function renderS2(){
   var tb = document.getElementById('tbody-s2');
