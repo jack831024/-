@@ -1655,14 +1655,14 @@ function renderItemRow(it, revenue, resting) {
       '</div>';
   }
 
-  // 判斷廠商是否為店別專屬（名稱結尾為 (中和)/(永春)/(新莊)）
+  // 判斷廠商是否為店別專屬（名稱結尾為 (中和)/(永春)/(新莊)/(北新)）
   function _isStoreSpecificVendorName(name) {
     if (!name) return false;
     const m = name.match(/^(.+)\(([^)]+)\)$/);
     if (!m) return false;
     const stores = (state.bootstrap && state.bootstrap.stores) || [];
     // bootstrap.stores 沒帶 shortName，硬編
-    const shortNames = ['中和', '永春', '新莊'];
+    const shortNames = ['中和', '永春', '新莊', '北新'];
     return shortNames.indexOf(m[2]) >= 0;
   }
 
@@ -1671,7 +1671,7 @@ function renderItemRow(it, revenue, resting) {
     const m = name.match(/^(.+)\(([^)]+)\)$/);
     if (!m) return '';
     const base = m[1], my = m[2];
-    const all = ['中和', '永春', '新莊'];
+    const all = ['中和', '永春', '新莊', '北新'];
     return all.filter(function (x) { return x !== my; }).map(function (x) { return base + '(' + x + ')'; }).join('、');
   }
 
