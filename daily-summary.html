@@ -462,7 +462,7 @@ function hideLoading(){ /* no-op */ }
 // 🏷️ 版本編號（每次改完程式碼，手動改這行即可）
 // 員工打開頁面會自動偵測新版、提示重載，不用手動清快取
 // ============================================
-var APP_VERSION = '2026.12.28-01';
+var APP_VERSION = '2027.01.01-01';
 
 // ⭐ 每個 fetch 的 timeout（毫秒）：超過就 abort，避免 Apps Script/Google 網路抽風時無限等
 //   放最頂端是因為 fetchMasterRoster 在頁面 init 時就會用到（比 fetchJsonRetry 早）
@@ -559,8 +559,8 @@ var STORE_NAME = sessionStorage.getItem('cd_store_name');
 var BONUS_RATES = {
   'chudian-zhonghe':    0.0165, // 中和店 1.65%
   'chudian-yongchun':   0.02,   // 永春店 2%
-  'chudian-xinzhuang':  0.0175, // 新莊店 1.75%
-  'chudian-beixin':     0.0165, // 北新店 1.65%（跟中和同比例）
+  'chudian-xinzhuang':  0.0175, // 新莊店 1.75%（2027-01 起改 1.65%，見下方月份覆蓋）
+  'chudian-beixin':     0.0165, // 北新店 1.65%（2027-01 起改 2.7%，見下方月份覆蓋）
   'shicheng-zhongxiao': 0.025   // 十城忠孝店 2.5%
 };
 
@@ -569,6 +569,12 @@ var BONUS_RATES = {
 var BONUS_RATES_MONTHLY = {
   'shicheng-zhongxiao': {
     '2026-05': 0.028  // 十城忠孝店 2026 年 5 月起改成 2.8%
+  },
+  'chudian-xinzhuang': {
+    '2027-01': 0.0165  // 新莊店 2027 年 1 月起改成 1.65%（原 1.75%）
+  },
+  'chudian-beixin': {
+    '2027-01': 0.027   // 北新店 2027 年 1 月起改成 2.7%（原 1.65%）
   }
 };
 
