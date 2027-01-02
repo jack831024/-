@@ -39,6 +39,21 @@ body{font-family:"Noto Sans TC",-apple-system,BlinkMacSystemFont,"Segoe UI",sans
 .spacer{flex:1}
 .month-picker{padding:8px 12px;font-size:14px;border:1.5px solid var(--line);border-radius:10px;background:rgba(255,255,255,.9);cursor:pointer;color:var(--ink);font-family:inherit;font-weight:600;outline:none;transition:all .18s}
 .month-picker:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(8,145,178,.12)}
+/* 自訂年/月選擇器 */
+.ym-picker-wrap{position:relative;display:inline-block}
+.ym-picker-btn{padding:8px 12px;font-size:14px;border:1.5px solid var(--line);border-radius:10px;background:rgba(255,255,255,.9);cursor:pointer;color:var(--ink);font-family:inherit;font-weight:600;outline:none;transition:all .18s;display:inline-flex;align-items:center;gap:8px}
+.ym-picker-btn:hover{border-color:var(--brand)}
+.ym-picker-btn:focus-visible{border-color:var(--brand);box-shadow:0 0 0 3px rgba(8,145,178,.12)}
+.ym-picker-panel{position:absolute;top:calc(100% + 6px);right:0;z-index:100;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:12px;min-width:260px}
+.ym-year-list{display:flex;flex-direction:column;gap:2px;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:10px;max-height:120px;overflow-y:auto}
+.ym-year-list button{padding:8px 12px;font-size:14px;border:none;background:transparent;text-align:left;cursor:pointer;border-radius:6px;font-family:inherit;color:var(--ink)}
+.ym-year-list button:hover{background:rgba(8,145,178,.08)}
+.ym-year-list button.active{background:rgba(8,145,178,.12);color:var(--brand);font-weight:700}
+.ym-month-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.ym-month-grid button{padding:10px 4px;font-size:14px;border:1px solid transparent;background:transparent;cursor:pointer;border-radius:8px;font-family:inherit;color:var(--ink);transition:all .15s}
+.ym-month-grid button:hover{background:rgba(8,145,178,.08)}
+.ym-month-grid button.active{background:var(--brand);color:#fff;font-weight:700}
+.ym-month-grid button.current{border-color:rgba(8,145,178,.3)}
 
 .sync-chip{padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;user-select:none}
 .sync-chip.ok{background:rgba(16,185,129,.12);color:#059669}
@@ -199,7 +214,17 @@ table.grid input[type=number]{text-align:right;font-family:ui-monospace,"SF Mono
   </div>
   <span class="spacer"></span>
   <span id="sync-chip" class="sync-chip off" title="點擊從雲端重新讀取最新（看別台剛存的）" onclick="syncNow()">☁ 未同步</span>
-  <select class="month-picker" id="month-picker" aria-label="選擇月份"></select>
+  <div class="ym-picker-wrap" id="ym-picker-wrap">
+    <button type="button" id="ym-picker-btn" class="ym-picker-btn" aria-label="選擇年份月份">
+      <span id="ym-picker-label">—</span>
+      <span style="opacity:.6;font-size:13px">📅</span>
+    </button>
+    <div id="ym-picker-panel" class="ym-picker-panel" hidden>
+      <div class="ym-year-list" id="ym-year-list"></div>
+      <div class="ym-month-grid" id="ym-month-grid"></div>
+    </div>
+    <input type="hidden" id="month-picker" value="">
+  </div>
   <button id="save-btn" class="btn btn-primary btn-sm" onclick="saveAll()" title="儲存到雲端（按下才會同步給其他裝置）">💾 儲存</button>
   <button class="btn btn-ghost btn-sm" onclick="window.print()">🖨 列印</button>
 </div>
@@ -1099,28 +1124,82 @@ function onMonthChange(){
 // 月份選單
 // ============================================
 (function initMonth(){
-  var sel = document.getElementById('month-picker');
+  var wrap = document.getElementById('ym-picker-wrap');
+  var btn = document.getElementById('ym-picker-btn');
+  var panel = document.getElementById('ym-picker-panel');
+  var yearList = document.getElementById('ym-year-list');
+  var monthGrid = document.getElementById('ym-month-grid');
+  var label = document.getElementById('ym-picker-label');
+  var hidden = document.getElementById('month-picker');
   var now = new Date();
   var curY = now.getFullYear();
-  var items = [];
-  // 去年 1月 一路列到明年 12月（36 個月）
-  for(var y = curY - 1; y <= curY + 1; y++){
-    for(var m = 1; m <= 12; m++){
-      var val = y + '-' + String(m).padStart(2, '0');
-      items.push('<option value="'+val+'">'+y+'年 '+m+'月</option>');
-    }
+  var curM = now.getMonth() + 1;
+  var MONTH_NAMES = ['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'];
+  var years = [];
+  for(var y = curY - 2; y <= curY + 1; y++) years.push(y);
+  var selectedY = curY, selectedM = curM;
+  var viewY = curY;
+  function fmtLabel(y, m){ return y + '年 ' + String(m).padStart(2,'0') + '月'; }
+  function fmtVal(y, m){ return y + '-' + String(m).padStart(2,'0'); }
+  function renderYears(){
+    yearList.innerHTML = years.map(function(yr){
+      var cls = (yr === viewY) ? ' class="active"' : '';
+      return '<button type="button" data-y="'+yr+'"'+cls+'>'+yr+'</button>';
+    }).join('');
   }
-  sel.innerHTML = items.join('');
-  sel.value = curY + '-' + String(now.getMonth() + 1).padStart(2, '0');
-  sel.addEventListener('change', onMonthChange);
+  function renderMonths(){
+    monthGrid.innerHTML = MONTH_NAMES.map(function(name, i){
+      var m = i + 1;
+      var classes = [];
+      if(viewY === selectedY && m === selectedM) classes.push('active');
+      else if(viewY === curY && m === curM) classes.push('current');
+      var cls = classes.length ? ' class="'+classes.join(' ')+'"' : '';
+      return '<button type="button" data-m="'+m+'"'+cls+'>'+name+'</button>';
+    }).join('');
+  }
+  function apply(){
+    label.textContent = fmtLabel(selectedY, selectedM);
+    hidden.value = fmtVal(selectedY, selectedM);
+  }
+  function openPanel(){
+    viewY = selectedY;
+    renderYears();
+    renderMonths();
+    panel.hidden = false;
+  }
+  function closePanel(){ panel.hidden = true; }
+  btn.addEventListener('click', function(e){
+    e.stopPropagation();
+    panel.hidden ? openPanel() : closePanel();
+  });
+  yearList.addEventListener('click', function(e){
+    var t = e.target.closest('[data-y]');
+    if(!t) return;
+    viewY = Number(t.dataset.y);
+    renderYears();
+    renderMonths();
+  });
+  monthGrid.addEventListener('click', function(e){
+    var t = e.target.closest('[data-m]');
+    if(!t) return;
+    selectedY = viewY;
+    selectedM = Number(t.dataset.m);
+    apply();
+    closePanel();
+    hidden.dispatchEvent(new Event('change'));
+  });
+  document.addEventListener('click', function(e){
+    if(!wrap.contains(e.target)) closePanel();
+  });
+  apply();
+  hidden.addEventListener('change', onMonthChange);
 })();
 
 function getSelectedYM(){
   var v = document.getElementById('month-picker').value;
   if(v && /^\d{4}-\d{2}$/.test(v)) return v;
   var now = new Date();
-  var m = Number(v) || (now.getMonth() + 1);
-  return now.getFullYear() + '-' + String(m).padStart(2, '0');
+  return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
 }
 
 // ============================================
