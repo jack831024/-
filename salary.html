@@ -1144,20 +1144,27 @@ function onMonthChange(){
 (function initMonth(){
   var sel = document.getElementById('month-picker');
   var now = new Date();
-  var y = now.getFullYear();
+  var curY = now.getFullYear();
   var items = [];
-  for(var m=1; m<=12; m++){
-    items.push('<option value="'+m+'">'+y+'年 '+m+'月</option>');
+  // 去年 1月 一路列到明年 12月（36 個月）
+  for(var y = curY - 1; y <= curY + 1; y++){
+    for(var m = 1; m <= 12; m++){
+      var val = y + '-' + String(m).padStart(2, '0');
+      items.push('<option value="'+val+'">'+y+'年 '+m+'月</option>');
+    }
   }
   sel.innerHTML = items.join('');
-  sel.value = String(now.getMonth() + 1);
+  sel.value = curY + '-' + String(now.getMonth() + 1).padStart(2, '0');
   sel.addEventListener('change', onMonthChange);
 })();
 
 function getSelectedYM(){
-  var m = Number(document.getElementById('month-picker').value) || (new Date().getMonth() + 1);
-  var y = new Date().getFullYear();
-  return y + '-' + String(m).padStart(2, '0');
+  var v = document.getElementById('month-picker').value;
+  if(v && /^\d{4}-\d{2}$/.test(v)) return v;
+  // fallback：舊格式（只有數字月份）或無值 → 以「今年」補上
+  var now = new Date();
+  var m = Number(v) || (now.getMonth() + 1);
+  return now.getFullYear() + '-' + String(m).padStart(2, '0');
 }
 
 // ============================================
