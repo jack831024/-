@@ -1218,6 +1218,9 @@ function onMonthChange(){
   yearList.addEventListener('click', function(e){
     var t = e.target.closest('[data-y]');
     if(!t) return;
+    // 必須 stopPropagation：下面 renderYears 會 replace innerHTML，
+    // e.target 會變成 detached node，document click 監聽會誤判為點外面 → 關閉面板
+    e.stopPropagation();
     viewY = Number(t.dataset.y);
     renderYears();
     renderMonths();
@@ -1225,6 +1228,7 @@ function onMonthChange(){
   monthGrid.addEventListener('click', function(e){
     var t = e.target.closest('[data-m]');
     if(!t) return;
+    e.stopPropagation();
     selectedY = viewY;
     selectedM = Number(t.dataset.m);
     apply();
